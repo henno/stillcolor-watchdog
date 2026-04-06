@@ -42,7 +42,7 @@ The watchdog sends macOS Notification Center alerts when `enableDither` returns 
 2. `stillcolor-watchdog.sh` checks the current state.
 3. If the state is `Yes`, `restart-stillcolor.sh` quits and reopens Stillcolor.
 4. The watchdog performs a post-restart verification and logs the outcome.
-5. One `launchd` agent runs the watchdog periodically and another rotates logs at midnight.
+5. One `launchd` agent runs the watchdog periodically, one rotates logs at midnight, and a separate load-time catch-up agent handles missed-midnight rotation on the next login or agent load.
 
 ## Install
 
@@ -50,10 +50,11 @@ The watchdog sends macOS Notification Center alerts when `enableDither` returns 
 ./scripts/install-launch-agent.sh 15
 ```
 
-This installs two per-user `launchd` agents:
+This installs three per-user `launchd` agents:
 
 - `com.henno.stillcolor-watchdog`
 - `com.henno.stillcolor-logrotate`
+- `com.henno.stillcolor-logrotate-catchup`
 
 ## Uninstall
 
@@ -66,16 +67,20 @@ This installs two per-user `launchd` agents:
 - `~/Library/Logs/stillcolor-watchdog.log`
 - `~/Library/Logs/stillcolor-watchdog.launchd.log`
 - `~/Library/Logs/stillcolor-watchdog.launchd.err.log`
-- `~/Library/Logs/stillcolor-logrotate.launchd.log`
-- `~/Library/Logs/stillcolor-logrotate.launchd.err.log`
+- `~/Library/Logs/stillcolor-logrotate.log`
 
 ## Log Rotation
 
 - runs every day at `00:00`
+- if the Mac was off or the agent was not loaded at midnight, a separate load-time catch-up agent rotates the missed day on the next login or agent load
 - compressed archives are written as `*.YYYY-MM-DD.zst`
 - if an archive for the same day already exists, a timestamp suffix is added
 - archives older than `30` days are deleted automatically
 - retention can be configured with `STILLCOLOR_LOG_RETENTION_DAYS`
+- rotation is guarded so each archive date is processed at most once
+
+The rotation agents write their own diagnostic decisions to `~/Library/Logs/stillcolor-logrotate.log`.
+That file is intentionally not part of the midnight archive rotation.
 
 ## Suggested Manual Checks Around Events
 
